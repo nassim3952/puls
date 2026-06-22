@@ -15,8 +15,8 @@ class LegendChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // On compare toujours en majuscules pour être raccord avec ton provider
-    final isVisible = ref.watch(splineSelectionProvider).contains(label.toUpperCase());
+    final selected = ref.watch(splineSelectionProvider);
+    final isSelected = selected == label.toUpperCase();
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -24,7 +24,7 @@ class LegendChip extends ConsumerWidget {
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,
         onTap: () {
-          ref.read(splineSelectionProvider.notifier).toggleSpline(label);
+          ref.read(splineSelectionProvider.notifier).selectSpline(label);
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -32,23 +32,23 @@ class LegendChip extends ConsumerWidget {
             label,
             style: TextStyle(
               fontSize: 10,
-              // Texte coloré si actif, gris discret si masqué
-              color: isVisible ? color : Colors.grey.withOpacity(0.5),
-              // On joue sur l'épaisseur pour marquer la sélection
-              fontWeight: isVisible ? FontWeight.w900 : FontWeight.normal,
+              color: isSelected ? color : Colors.grey.withOpacity(0.5),
+              fontWeight: isSelected ? FontWeight.w900 : FontWeight.normal,
             ),
           ),
         ),
       ),
     );
-  }}
+  }
+}
+
 class SplineLegendHeader extends StatelessWidget {
   const SplineLegendHeader({super.key});
 
   @override
   Widget build(BuildContext context) {
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 300), // Limite la largeur pour laisser de la place au titre
+      constraints: const BoxConstraints(maxWidth: 300),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -58,7 +58,7 @@ class SplineLegendHeader extends StatelessWidget {
             LegendChip(label: "En partie", color: AppColors.primaryWarning),
             LegendChip(label: "Non", color: AppColors.primaryError),
             LegendChip(label: "En attente", color: AppColors.primaryNeutral),
-          ]
+          ],
         ),
       ),
     );

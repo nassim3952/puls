@@ -678,9 +678,9 @@ class _QualiteRow extends StatelessWidget {
     } else if (attentesSoins != null) {
       // Q1 : attentes soins
       (reponse, chipColor, chipBg) = switch (attentesSoins!.toLowerCase()) {
-        'oui totalement' => ('Satisfait',                  AppColors.primaryBlueDark, AppColors.blueFaint),
-        'en partie'      => ('Moyennement satisfait',      AppColors.primaryWarning,  AppColors.orangeFaint),
-        'non'            => ('Non satisfait',               AppColors.primaryError,    AppColors.redFaint),
+        'oui totalement' => ('Oui totalement',                  AppColors.primaryBlueDark, AppColors.blueFaint),
+        'en partie'      => ('En partie',      AppColors.primaryWarning,  AppColors.orangeFaint),
+        'non'            => ('Non',               AppColors.primaryError,    AppColors.redFaint),
         _                => ('En attente de résultats',    AppColors.textSecondary,   const Color(0xFFF3F4F6)),
       };
     } else {

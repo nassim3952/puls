@@ -112,7 +112,7 @@ class DashboardHeader extends ConsumerWidget {
     return [
       // 1. FILTRE DURÉE
       FilterSelectButton(
-        label: "Durée",
+        label: "Période ",
         value: currentDureeValue,
         options: dureeOptions,
         onSelected: (val) {

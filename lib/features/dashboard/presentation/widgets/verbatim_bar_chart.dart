@@ -52,6 +52,7 @@ const _kClasseLabels = <String, String>{
   'communication': 'Communication & Interaction',
   'prise_en_charge': 'Prise en charge médicale',
   'information':   'Information & Éducation',
+  'autre':         'Autre',
 };
 
 String _classeLabel(String raw) =>
@@ -160,9 +161,15 @@ List<_ClasseGroup> _buildClasseGroups(List<VerbatimFlatNode> nodes) {
   return map.entries
       .map((e) => _ClasseGroup(classe: e.key, nodes: e.value))
       .toList()
-    ..sort((a, b) => b.total.compareTo(a.total));
+    ..sort((a, b) {
+      // "Autre" toujours en dernier, indépendamment du total
+      final aIsAutre = a.classe.toLowerCase() == 'autre';
+      final bIsAutre = b.classe.toLowerCase() == 'autre';
+      if (aIsAutre && !bIsAutre) return 1;
+      if (!aIsAutre && bIsAutre) return -1;
+      return b.total.compareTo(a.total);
+    });
 }
-
 // ─── Widget principal ─────────────────────────────────────────────────────────
 
 class VerbatimBarChart extends ConsumerStatefulWidget {

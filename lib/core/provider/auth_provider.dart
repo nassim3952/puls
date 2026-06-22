@@ -58,8 +58,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   void _init() {
+    print('🔵 _init() — currentSession: ${_supabase.auth.currentSession?.user.id}');
     final session = _supabase.auth.currentSession;
     if (session != null) {
+      print('🔵 _init() → appel _loadUserFromDb depuis currentSession');
       _loadUserFromDb(session.user.id);
     } else {
       state = state.copyWith(status: AuthStatus.unauthenticated);
@@ -67,18 +69,22 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
     _supabase.auth.onAuthStateChange.listen((data) {
       final event = data.event;
+      print('🔵 onAuthStateChange — event: $event | session: ${data.session?.user.id}');
       if (event == AuthChangeEvent.signedOut) {
         state = const AuthState(status: AuthStatus.unauthenticated);
       }
       // Quand l'utilisateur clique sur le lien de confirmation email,
       // Supabase émet un signedIn — on charge alors le profil
       if (event == AuthChangeEvent.signedIn && data.session != null) {
+        print('🔵 onAuthStateChange → appel _loadUserFromDb depuis listener');
         _loadUserFromDb(data.session!.user.id);
       }
     });
   }
 
   Future<void> _loadUserFromDb(String uid) async {
+    final callId = DateTime.now().millisecondsSinceEpoch;
+    print('🟢 [$callId] _loadUserFromDb START — uid: $uid');
 
     try {
       final data = await _supabase
@@ -87,19 +93,24 @@ class AuthNotifier extends StateNotifier<AuthState> {
           .eq('id', uid)
           .maybeSingle();
 
+      print('🟢 [$callId] _loadUserFromDb RESULT — data is null: ${data == null}');
+
       // ── Détecter si l'invité doit définir son mot de passe ──────────────
       final needsPasswordSetup = data?['needs_password_setup'] as bool? ?? false;
-      print('🟣 needs_password_setup: $needsPasswordSetup | data: ${data?['needs_password_setup']}');
+      print('🟣 [$callId] needs_password_setup: $needsPasswordSetup | data: ${data?['needs_password_setup']}');
       if (data != null) {
         state = state.copyWith(
           status: AuthStatus.authenticated,
           user: UserModel.fromMap(data),
           isInvitedUser: needsPasswordSetup,
         );
+        print('🟢 [$callId] state mis à jour → authenticated + user chargé + isInvitedUser=$needsPasswordSetup');
       } else {
         state = state.copyWith(status: AuthStatus.authenticated);
+        print('🟢 [$callId] state mis à jour → authenticated SANS user (data null) + isInvitedUser inchangé=${state.isInvitedUser}');
       }
     } catch (e) {
+      print('🔴 [$callId] _loadUserFromDb ERROR: $e');
       state = state.copyWith(
         status: AuthStatus.error,
         errorMessage: e.toString(),

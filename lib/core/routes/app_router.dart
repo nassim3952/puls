@@ -23,13 +23,17 @@ class AppRoutes {
 
 // ── Router ────────────────────────────────────────────────────────────────────
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final authState = ref.watch(authProvider);
-
   return GoRouter(
     initialLocation: AppRoutes.auth,
     errorBuilder: (context, state) => const NotFoundScreen(),
     refreshListenable: _AuthStateListenable(ref),
     redirect: (context, state) {
+      // ⚠️ ref.read() ici (pas watch au niveau du provider) : on relit l'état
+      // à chaque appel de redirect au lieu de faire dépendre tout le GoRouter
+      // de authProvider. Sinon le router entier est détruit/recréé à chaque
+      // changement d'auth (perte de la pile de navigation, redirect manqué).
+      // Le refreshListenable ci-dessus suffit à déclencher la réévaluation.
+      final authState = ref.read(authProvider);
       // ── Logique auth normale ──
       final status = authState.status;
       final hasUserProfile = authState.user != null;

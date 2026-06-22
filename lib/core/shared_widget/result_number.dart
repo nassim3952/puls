@@ -13,7 +13,10 @@ class ResultNumber extends ConsumerWidget {
     final patientsAsync = ref.watch(filteredPatientsProvider);
     final overrides = ref.watch(alertsNotifierProvider); // ← réactif aux actions
 
-    final count = patientsAsync.whenOrNull(data: (l) => l.length) ?? 0;
+    final count = patientsAsync.whenOrNull(
+      data: (l) => l.fold<int>(0, (sum, p) =>
+      sum + p.visits.where((v) => v.survey != null).length),
+    ) ?? 0;
     final alertCount = patientsAsync.whenOrNull(
       data: (l) => l.fold<int>(0, (sum, p) {
         return sum + p.visits.where((v) {

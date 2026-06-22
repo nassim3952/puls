@@ -1203,7 +1203,7 @@ class _SatisfactionSection extends StatelessWidget {
             children: [
               _ScoreGauge(
                 score: survey.qualitePriseEnCharge,
-                label: 'Q0',
+                label: 'Qualité médicale',
               ),
               const SizedBox(width: 12),
               Expanded(

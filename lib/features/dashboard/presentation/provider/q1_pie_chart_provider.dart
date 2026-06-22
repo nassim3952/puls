@@ -12,24 +12,26 @@ class ChartDataPie {
 }
 
 final q1PieChartProvider = Provider<AsyncValue<List<ChartDataPie>>>((ref) {
-  final selectedLabels = ref.watch(splineSelectionProvider);
+  final selectedLabel = ref.watch(splineSelectionProvider);
 
-  return ref.watch(dashboardChartsProvider).whenData((charts) =>
-      charts.q1Distribution
-          .map((item) {
-        final upperLabel = item.label.toUpperCase();
-        final isActive = selectedLabels.isEmpty || selectedLabels.contains(upperLabel);
-        return ChartDataPie(
-          label: upperLabel,
-          value: item.pct,
-          // Grisé si désactivé, couleur normale si actif
-          color: isActive ? item.color : Colors.grey.withOpacity(0.25),
-        );
-      })
-          .toList(),
-  );
+  return ref.watch(dashboardChartsProvider).whenData((charts) {
+    // Fallback : si la sélection actuelle n'est pas dans les données, on corrige
+    final availableLabels = charts.q1Distribution.map((e) => e.label).toList();
+    ref.read(splineSelectionProvider.notifier).initWithAvailableLabels(availableLabels);
+
+    return charts.q1Distribution.map((item) {
+      final upperLabel = item.label.toUpperCase();
+      final isActive = selectedLabel == upperLabel;
+      return ChartDataPie(
+        label: upperLabel,
+        value: item.pct,
+        color: isActive ? item.color : Colors.grey.withOpacity(0.25),
+      );
+    }).toList();
+  });
 });
 
 extension StringExtension on String {
-  String capitalize() => isNotEmpty ? '${this[0].toUpperCase()}${substring(1)}' : '';
+  String capitalize() =>
+      isNotEmpty ? '${this[0].toUpperCase()}${substring(1)}' : '';
 }

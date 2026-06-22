@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:puls/core/provider/auth_provider.dart';
 import 'package:puls/core/provider/filter_controller.dart';
+import 'package:puls/core/provider/historique_filter_controller.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const int _kSparkPoints = 7;
@@ -127,6 +128,11 @@ final dashboardKpiProvider = FutureProvider<DashboardKpi>((ref) async {
   final filters = ref.watch(filterProvider);
   ref.watch(filterProvider.select((f) => f.searchQuery));
 
+  // Le mode de recherche (patient/mot-clé) n'existe que dans
+  // historiqueFilterProvider — c'est la même barre de recherche globale
+  // (CustomAppBar) qui pilote le Dashboard et l'Historique.
+  final searchMode = ref.watch(historiqueFilterProvider.select((f) => f.searchMode));
+
   final result = await Supabase.instance.client.rpc(
     'get_dashboard_kpi',
     params: {
@@ -138,7 +144,9 @@ final dashboardKpiProvider = FutureProvider<DashboardKpi>((ref) async {
       if (filters.sortie?.isNotEmpty == true)      'p_sortie':      filters.sortie,
       if (filters.periode != null) 'p_date_start': filters.periode!.start.toIso8601String(),
       if (filters.periode != null) 'p_date_end':   filters.periode!.end.toIso8601String(),
-      if (filters.searchQuery.isNotEmpty) 'p_search': filters.searchQuery, // 👈 nouveau
+      if (filters.searchQuery.isNotEmpty) 'p_search': filters.searchQuery,
+      if (filters.searchQuery.isNotEmpty)
+        'p_search_mode': searchMode == SearchMode.patient ? 'patient' : 'keyword',
     },
   );
 

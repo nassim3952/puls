@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:puls/core/color.dart';
-import 'package:puls/core/provider/auth_provider.dart';
+import 'package:puls/core/provider/auth_provider.dart' hide AuthState;
 import 'package:puls/features/Auth/presentation/widgets/auth_form.dart';
 
 import 'package:puls/features/Auth/presentation/widgets/soft_blob.dart';
@@ -31,6 +32,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
   bool _isLogin         = true;
 
   late AnimationController _animController;
+  StreamSubscription<AuthState>? _authStateSubscription;
 
   // ── Lifecycle ──────────────────────────────────────────────────────────────
   @override
@@ -43,20 +45,30 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // ── Écoute les erreurs Supabase (OTP expiré, lien invalide, etc.) ──
-      Supabase.instance.client.auth.onAuthStateChange.listen((data) {
-        if (!mounted) return;
-        // pas d'action ici, géré par authProvider
-      }).onError((error) {
-        if (!mounted) return;
-        if (error is AuthException) {
-          final msg = switch (error.statusCode) {
-            'otp_expired' => 'Lien expiré. Veuillez vous reconnecter.',
-            'access_denied' => 'Accès refusé.',
-            _ => 'Lien invalide. Veuillez réessayer.',
-          };
-          _showSnack(msg, isError: true);
-        }
-      });
+      _authStateSubscription = Supabase.instance.client.auth.onAuthStateChange.listen(
+            (data) {
+          if (!mounted) return;
+          // pas d'action ici, géré par authProvider
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (!mounted) return;
+          if (error is AuthException) {
+            // 🔍 On log le détail réel — la prochaine fois que le message
+            // apparaît, on saura exactement quelle erreur le déclenche.
+            print('🟡 AuthScreen — onAuthStateChange ERROR — statusCode: ${error.statusCode} | message: ${error.message}');
+            final msg = switch (error.statusCode) {
+              'otp_expired' => 'Lien expiré. Veuillez vous reconnecter.',
+              'access_denied' => 'Accès refusé.',
+            // On ne montre plus de message trompeur pour les cas non
+            // identifiés — ça n'a souvent rien à voir avec un "lien".
+              _ => null,
+            };
+            if (msg != null) _showSnack(msg, isError: true);
+          } else {
+            print('🟡 AuthScreen — onAuthStateChange ERROR (non-Auth) — $error');
+          }
+        },
+      );
 
       // ── Écoute les changements d'état auth ──
       ref.listenManual(authProvider, (previous, next) {
@@ -73,6 +85,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
     });
   }  @override
   void dispose() {
+    _authStateSubscription?.cancel();
     _animController.dispose();
     _nameController.dispose();
     _fonctionController.dispose();

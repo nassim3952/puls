@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:puls/core/color.dart';
 import 'package:puls/core/provider/filter_controller.dart';
+import 'package:puls/core/provider/historique_filter_controller.dart';
 import 'package:puls/core/provider/patient_provider.dart';
 import 'package:puls/core/shared_widget/empty_state.dart';
 import 'package:puls/features/dashboard/presentation/widgets/build_tile.dart';
@@ -18,12 +19,16 @@ class DashboardView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final patientsAsync = ref.watch(filteredPatientsProvider);
     final filters = ref.watch(filterProvider);
+    final hasSearch = ref.watch(
+      historiqueFilterProvider.select((f) => f.searchQuery.trim().isNotEmpty),
+    );
 
     final hasActiveFilters = filters.service != null ||
         filters.type != null ||
         filters.exploration != null ||
         filters.sortie != null ||
-        filters.periode != null;
+        filters.periode != null ||
+        hasSearch;
 
     return patientsAsync.when(
       loading: () => const Center(
@@ -40,8 +45,6 @@ class DashboardView extends ConsumerWidget {
           return Column(
             children: [
               const DashboardHeader(showResultChip: false,),
-              const SizedBox(height: 12),
-              const DashboardKpiStrip(),
               const SizedBox(height: 12),
               Expanded(
                 child: EmptyState(

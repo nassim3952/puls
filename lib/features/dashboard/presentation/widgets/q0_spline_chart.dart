@@ -8,6 +8,16 @@ import '../provider/q0_time_line_provider.dart';
 class Q0SplineChart extends ConsumerWidget {
   const Q0SplineChart({super.key});
 
+  String _formatDate(String raw) {
+    // "2026-01-15" → "15-01-26"
+    final parts = raw.split('-');
+    if (parts.length != 3) return raw;
+    final year = parts[0].substring(2); // "26"
+    final month = parts[1]; // "01"
+    final day = parts[2]; // "15"
+    return '$day-$month-$year';
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final timelineAsync = ref.watch(q0TimelineProvider);
@@ -23,10 +33,16 @@ class Q0SplineChart extends ConsumerWidget {
             activationMode: ActivationMode.singleTap,
           ),
           plotAreaBorderWidth: 0,
-          primaryXAxis: const CategoryAxis(
-            majorGridLines: MajorGridLines(width: 0),
-            axisLine: AxisLine(width: 0),
-            labelRotation: -45, // Incline les dates pour la lisibilité
+          primaryXAxis: CategoryAxis(
+            majorGridLines: const MajorGridLines(width: 0),
+            axisLine: const AxisLine(width: 0),
+            labelRotation: -45,
+            axisLabelFormatter: (AxisLabelRenderDetails details) {
+              return ChartAxisLabel(
+                _formatDate(details.text),
+                details.textStyle,
+              );
+            },
           ),
           primaryYAxis: const NumericAxis(
             axisLine: AxisLine(width: 0),
@@ -37,19 +53,20 @@ class Q0SplineChart extends ConsumerWidget {
           series: <SplineSeries<ChartDataSpline, String>>[
             SplineSeries<ChartDataSpline, String>(
               name: 'Satisfaction (q0)',
-              dataSource: data,
-              xValueMapper: (d, _) => d.x,
-              yValueMapper: (d, _) => d.y,
-              color: AppColors.primaryBlue, // Ta couleur de thème
-              width: 3,
               markerSettings: const MarkerSettings(
                 isVisible: true,
+                // ← change false en true
                 height: 4,
                 width: 4,
                 shape: DataMarkerType.circle,
                 borderWidth: 2,
                 borderColor: AppColors.primaryBlue,
               ),
+              dataSource: data,
+              xValueMapper: (d, _) => d.x,
+              yValueMapper: (d, _) => d.y,
+              color: AppColors.primaryBlue,
+              width: 2.5,
               animationDuration: 800,
             ),
           ],

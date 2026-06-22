@@ -25,6 +25,7 @@ class FormModal extends ConsumerStatefulWidget {
 class _FormModalState extends ConsumerState<FormModal> {
   final _phoneCtrl   = TextEditingController();
   final _lastNameCtrl = TextEditingController();
+  final _firstNameCtrl = TextEditingController();
   final _formKey     = GlobalKey<FormState>();
   Timer? _debounce;
 
@@ -35,6 +36,7 @@ class _FormModalState extends ConsumerState<FormModal> {
       final state = ref.read(sendSurveyProvider);
       _phoneCtrl.text    = state.phone;
       _lastNameCtrl.text = state.lastName;
+      _firstNameCtrl.text = state.firstName ?? '';
       // En mode édition, on pre-charge le patient résolu
       if (widget.isEdit && state.resolvedPatientId == null && state.phone.isNotEmpty) {
         ref.read(sendSurveyProvider.notifier).searchPatientByPhone();
@@ -47,6 +49,7 @@ class _FormModalState extends ConsumerState<FormModal> {
     _debounce?.cancel();
     _phoneCtrl.dispose();
     _lastNameCtrl.dispose();
+    _firstNameCtrl.dispose();
     super.dispose();
   }
 
@@ -54,6 +57,7 @@ class _FormModalState extends ConsumerState<FormModal> {
     ref.read(sendSurveyProvider.notifier).setPhone(v);
     ref.read(sendSurveyProvider.notifier).clearResolvedPatient();
     _lastNameCtrl.clear();
+    _firstNameCtrl.clear();
     _debounce?.cancel();
     final digits = v.replaceAll(RegExp(r'\D'), '');
     if (digits.length >= 9) {
@@ -263,18 +267,26 @@ class _FormModalState extends ConsumerState<FormModal> {
                                   ),
                                   const SizedBox(height: 10),
                                   CustomTextField(
+                                    controller: _firstNameCtrl,
+                                    label: 'Prénom *',
+                                    hint: 'ex. Nassim',
+                                    textCapitalization: TextCapitalization.words,
+                                    onChanged: (v) => ref.read(sendSurveyProvider.notifier).setFirstName(v.isEmpty ? null : v),
+                                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Obligatoire' : null,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  CustomTextField(
                                     controller: _lastNameCtrl,
-                                    label: 'Nom *',
+                                    label: 'Nom',
                                     hint: 'ex. KHELIFI',
                                     textCapitalization: TextCapitalization.words,
                                     onChanged: ref.read(sendSurveyProvider.notifier).setLastName,
-                                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Obligatoire' : null,
                                   ),
                                   const SizedBox(height: 10),
                                   SizedBox(
                                     width: double.infinity,
                                     child: FilledButton.icon(
-                                      onPressed: formState.isLoading || _lastNameCtrl.text.trim().isEmpty
+                                      onPressed: formState.isLoading || _firstNameCtrl.text.trim().isEmpty
                                           ? null
                                           : () async {
                                         if (_formKey.currentState!.validate()) {
@@ -590,27 +602,27 @@ class _PatientInfoModalState extends ConsumerState<_PatientInfoModal> {
                   const Divider(color: AppColors.border),
                   const SizedBox(height: 16),
 
-                  // Nom + Prénom
+                  // Prénom + Nom
                   Row(
                     children: [
                       Expanded(
                         child: CustomTextField(
-                          controller: _lastNameCtrl,
-                          label: 'Nom *',
-                          hint: 'ex. KHELIFI',
+                          controller: _firstNameCtrl,
+                          label: 'Prénom *',
+                          hint: 'ex. Nassim',
                           textCapitalization: TextCapitalization.words,
-                          onChanged: ref.read(sendSurveyProvider.notifier).setLastName,
+                          onChanged: (v) => ref.read(sendSurveyProvider.notifier).setFirstName(v.isEmpty ? null : v),
                           validator: (v) => (v == null || v.trim().isEmpty) ? 'Obligatoire' : null,
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: CustomTextField(
-                          controller: _firstNameCtrl,
-                          label: 'Prénom',
-                          hint: 'ex. Nassim',
+                          controller: _lastNameCtrl,
+                          label: 'Nom',
+                          hint: 'ex. KHELIFI',
                           textCapitalization: TextCapitalization.words,
-                          onChanged: (v) => ref.read(sendSurveyProvider.notifier).setFirstName(v.isEmpty ? null : v),
+                          onChanged: ref.read(sendSurveyProvider.notifier).setLastName,
                         ),
                       ),
                     ],
@@ -618,49 +630,49 @@ class _PatientInfoModalState extends ConsumerState<_PatientInfoModal> {
                   const SizedBox(height: 14),
 
                   // Sexe + Date de naissance
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownField<String>(
-                          label: 'Sexe',
-                          value: formState.sex,
-                          items: const [
-                            DropdownMenuItem(value: 'M', child: Text('Masculin')),
-                            DropdownMenuItem(value: 'F', child: Text('Féminin')),
-                          ],
-                          onChanged: ref.read(sendSurveyProvider.notifier).setSex,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: DateField(
-                          label: 'Date de naissance',
-                          value: formState.dateOfBirth,
-                          onChanged: ref.read(sendSurveyProvider.notifier).setDateOfBirth,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
+                  // Row(
+                  //   children: [
+                  //     Expanded(
+                  //       child: DropdownField<String>(
+                  //         label: 'Sexe',
+                  //         value: formState.sex,
+                  //         items: const [
+                  //           DropdownMenuItem(value: 'M', child: Text('Masculin')),
+                  //           DropdownMenuItem(value: 'F', child: Text('Féminin')),
+                  //         ],
+                  //         onChanged: ref.read(sendSurveyProvider.notifier).setSex,
+                  //       ),
+                  //     ),
+                  //     const SizedBox(width: 12),
+                  //     Expanded(
+                  //       child: DateField(
+                  //         label: 'Date de naissance',
+                  //         value: formState.dateOfBirth,
+                  //         onChanged: ref.read(sendSurveyProvider.notifier).setDateOfBirth,
+                  //       ),
+                  //     ),
+                  //   ],
+                  // ),
+                  // const SizedBox(height: 14),
 
                   // IPP
-                  CustomTextField(
-                    controller: _ippCtrl,
-                    label: 'IPP',
-                    hint: 'ex. 7JHYBS4R81NWX85Q',
-                    textCapitalization: TextCapitalization.characters,
-                    onChanged: ref.read(sendSurveyProvider.notifier).setIpp,
-                  ),
-                  const SizedBox(height: 14),
+                  // CustomTextField(
+                  //   controller: _ippCtrl,
+                  //   label: 'IPP',
+                  //   hint: 'ex. 7JHYBS4R81NWX85Q',
+                  //   textCapitalization: TextCapitalization.characters,
+                  //   onChanged: ref.read(sendSurveyProvider.notifier).setIpp,
+                  // ),
+                  // const SizedBox(height: 14),
 
                   // Email
-                  CustomTextField(
-                    controller: _emailCtrl,
-                    label: 'Email',
-                    hint: 'ex. patient@email.com',
-                    keyboardType: TextInputType.emailAddress,
-                    onChanged: (v) => ref.read(sendSurveyProvider.notifier).setEmail(v.isEmpty ? null : v),
-                  ),
+                  // CustomTextField(
+                  //   controller: _emailCtrl,
+                  //   label: 'Email',
+                  //   hint: 'ex. patient@email.com',
+                  //   keyboardType: TextInputType.emailAddress,
+                  //   onChanged: (v) => ref.read(sendSurveyProvider.notifier).setEmail(v.isEmpty ? null : v),
+                  // ),
                   const SizedBox(height: 20),
 
                   // Erreur

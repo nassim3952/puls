@@ -24,6 +24,7 @@ class PatientService {
     DateTime? dateStart,
     DateTime? dateEnd,
     String? search,
+    String? searchMode,
   }) async {
     try {
       final List<dynamic> response = await _supabase.rpc(
@@ -37,6 +38,7 @@ class PatientService {
           if (dateStart != null) 'p_date_start': dateStart.toIso8601String(),
           if (dateEnd != null)   'p_date_end':   dateEnd.toIso8601String(),
           if (search?.isNotEmpty == true) 'p_search': search,
+          if (search?.isNotEmpty == true) 'p_search_mode': searchMode ?? 'patient',
         },
       );
 

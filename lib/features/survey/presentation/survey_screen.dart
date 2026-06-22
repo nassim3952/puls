@@ -340,7 +340,7 @@ class _SurveyScreenState extends ConsumerState<SurveyScreen> {
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.redFaint,
+                    color: AppColors.primaryBlue,
                   ),
                 ),
               ],

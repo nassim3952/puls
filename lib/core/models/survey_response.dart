@@ -23,6 +23,7 @@ class SurveyResponse {
     final q1 = answers['q1']?.toString() ?? '';
 
     // q2/q3/q4 : verbatim { class, polarity, message }
+    // OU ancien format : String simple (ex: "Non", "Ras") → fallback Autre/Neutre
     final q2 = _verbatimFromMap(answers['q2']);
     final q3 = _verbatimFromMap(answers['q3']);
     final q4 = _verbatimFromMap(answers['q4']);
@@ -40,17 +41,43 @@ class SurveyResponse {
     );
   }
 
+  // ─── Parsing tolérant q2/q3/q4 ───────────────────────────────────────────
+  //
+  // Deux formats possibles renvoyés par Supabase :
+  //
+  //   1) Objet analysé par l'IA :
+  //      { "class": "...", "sous_classe": "...", "polarity": "...", "message": "..." }
+  //      → on extrait normalement.
+  //
+  //   2) String brute non analysée (ancien format / réponse non traitée) :
+  //      "Non", "Ras", ...
+  //      → on NE veut PAS perdre ce verbatim. On le classe par défaut en
+  //        classe="autre", sousClasse="autre", polarite="neutre" pour qu'il
+  //        reste visible dans le bar chart au lieu d'être filtré silencieusement.
+  //
+  // ATTENTION : si raw est une String vide ou null, on retourne Verbatim.empty
+  // (pas de réponse du tout = rien à afficher, c'est correct de le filtrer).
+
   static Verbatim _verbatimFromMap(dynamic raw) {
-    if (raw == null) return Verbatim.empty;
     if (raw is Map<String, dynamic>) {
       return Verbatim(
         message:    raw['message']?.toString()     ?? '',
         classe:     raw['class']?.toString()        ?? '',
-        sousClasse: raw['sous_classe']?.toString()  ?? '', // ← NOUVEAU
+        sousClasse: raw['sous_classe']?.toString()  ?? '',
         polarite:   raw['polarity']?.toString()     ?? '',
       );
     }
-    return Verbatim.empty;
+
+    // Ancien format : réponse texte simple, pas encore analysée par l'IA.
+    final asString = raw?.toString().trim() ?? '';
+    if (asString.isEmpty) return Verbatim.empty;
+
+    return Verbatim(
+      message:    asString,
+      classe:     'autre',
+      sousClasse: 'autre',
+      polarite:   'neutre', // normalisé en 'Neutre' par _normPol() côté provider
+    );
   }
 
   static const empty = SurveyResponse(
@@ -68,7 +95,7 @@ class SurveyResponse {
 class Verbatim {
   final String message;
   final String classe;
-  final String sousClasse; // ex: "accueil" | "empathie" | "douleur" …
+  final String sousClasse; // ex: "accueil" | "empathie" | "douleur" | "autre" …
   final String polarite;
 
   const Verbatim({
@@ -84,7 +111,7 @@ class Verbatim {
     return Verbatim(
       message:    item['value']?.toString()         ?? '',
       classe:     analysis?['class']?.toString()     ?? '',
-      sousClasse: analysis?['sous_classe']?.toString() ?? '', // ← NOUVEAU
+      sousClasse: analysis?['sous_classe']?.toString() ?? '',
       polarite:   analysis?['polarity']?.toString()  ?? '',
     );
   }

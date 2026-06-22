@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:puls/core/color.dart';
 import 'package:puls/core/provider/auth_provider.dart';
 import 'package:puls/core/provider/filter_controller.dart';
+import 'package:puls/core/provider/historique_filter_controller.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 // ─── Modèles ──────────────────────────────────────────────────────────────────
@@ -11,12 +12,14 @@ class DashboardCharts {
   final double q0Average;
   final List<Q0TimelinePoint> q0Timeline;
   final List<Q1DistributionItem> q1Distribution;
+  final List<Q1TimelinePoint> q1Timeline; // ← ajout
   final List<Q5ConsentItem> q5Consent;
 
   const DashboardCharts({
     required this.q0Average,
     required this.q0Timeline,
     required this.q1Distribution,
+    required this.q1Timeline, // ← ajout
     required this.q5Consent,
   });
 
@@ -24,6 +27,7 @@ class DashboardCharts {
     q0Average: 0,
     q0Timeline: [],
     q1Distribution: [],
+    q1Timeline: [], // ← ajout
     q5Consent: [],
   );
 
@@ -35,6 +39,9 @@ class DashboardCharts {
           .toList(),
       q1Distribution: (json['q1_distribution'] as List? ?? [])
           .map((e) => Q1DistributionItem.fromJson(e))
+          .toList(),
+      q1Timeline: (json['q1_timeline'] as List? ?? []) // ← ajout
+          .map((e) => Q1TimelinePoint.fromJson(e))
           .toList(),
       q5Consent: (json['q5_consent'] as List? ?? [])
           .map((e) => Q5ConsentItem.fromJson(e))
@@ -49,6 +56,21 @@ class Q0TimelinePoint {
   Q0TimelinePoint({required this.x, required this.y});
   factory Q0TimelinePoint.fromJson(Map<String, dynamic> j) =>
       Q0TimelinePoint(x: j['x'], y: (j['y'] as num).toDouble());
+}
+
+// ← ajout complet
+class Q1TimelinePoint {
+  final String day;
+  final String label;
+  final double pct;
+
+  Q1TimelinePoint({required this.day, required this.label, required this.pct});
+
+  factory Q1TimelinePoint.fromJson(Map<String, dynamic> j) => Q1TimelinePoint(
+    day:   j['day']   as String,
+    label: j['label'] as String,
+    pct:   (j['pct']  as num).toDouble(),
+  );
 }
 
 class Q1DistributionItem {
@@ -97,6 +119,9 @@ final dashboardChartsProvider = FutureProvider<DashboardCharts>((ref) async {
 
   final filters = ref.watch(filterProvider);
 
+  final searchQuery = ref.watch(historiqueFilterProvider.select((f) => f.searchQuery));
+  final searchMode = ref.watch(historiqueFilterProvider.select((f) => f.searchMode));
+
   final result = await Supabase.instance.client.rpc(
     'get_dashboard_charts',
     params: {
@@ -107,6 +132,9 @@ final dashboardChartsProvider = FutureProvider<DashboardCharts>((ref) async {
       if (filters.sortie?.isNotEmpty == true)      'p_sortie':      filters.sortie,
       if (filters.periode != null) 'p_date_start': filters.periode!.start.toIso8601String(),
       if (filters.periode != null) 'p_date_end':   filters.periode!.end.toIso8601String(),
+      if (searchQuery.isNotEmpty) 'p_search': searchQuery,
+      if (searchQuery.isNotEmpty)
+        'p_search_mode': searchMode == SearchMode.patient ? 'patient' : 'keyword',
     },
   );
 

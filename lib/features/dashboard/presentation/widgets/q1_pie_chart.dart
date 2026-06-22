@@ -49,10 +49,9 @@ class Q1PieChart extends ConsumerWidget {
                     },
                   ),
                   onDataLabelTapped: (DataLabelTapDetails details) {
-                    // On récupère le label via l'index du point
                     if (details.pointIndex < data.length) {
                       final label = data[details.pointIndex].label;
-                      ref.read(splineSelectionProvider.notifier).toggleSpline(label);
+                      ref.read(splineSelectionProvider.notifier).selectSpline(label);
                     }
                   },
                   series: <CircularSeries<ChartDataPie, String>>[
@@ -66,7 +65,7 @@ class Q1PieChart extends ConsumerWidget {
                       strokeWidth: 1,
                       onPointTap: (ChartPointDetails details) {
                         final label = data[details.pointIndex!].label;
-                        ref.read(splineSelectionProvider.notifier).toggleSpline(label);
+                        ref.read(splineSelectionProvider.notifier).selectSpline(label);
                       },
                       dataLabelSettings: const DataLabelSettings(
                         isVisible: true,

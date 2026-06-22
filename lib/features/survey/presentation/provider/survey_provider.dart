@@ -72,7 +72,7 @@ class SendSurveyFormState {
           aftercare != null;
 
   // Garde pour isValid (submitAndSend / submitToQueue)
-  bool get isValid => lastName.trim().isNotEmpty && phone.trim().isNotEmpty;
+  bool get isValid => (firstName?.trim().isNotEmpty ?? false) && phone.trim().isNotEmpty;
 
   SendSurveyFormState copyWith({
     Object? resolvedPatientId = _s,
@@ -210,8 +210,9 @@ class SendSurveyNotifier extends Notifier<SendSurveyFormState> {
   }
 
   // ── Créer un nouveau patient ─────────────────────────────────────────────
+// ── Créer un nouveau patient ─────────────────────────────────────────────
   Future<void> createPatient() async {
-    if (state.lastName.trim().isEmpty) return;
+    if ((state.firstName?.trim().isEmpty ?? true)) return;
 
     final supabase = Supabase.instance.client;
     final authState = ref.read(authProvider);
@@ -220,26 +221,27 @@ class SendSurveyNotifier extends Notifier<SendSurveyFormState> {
 
     state = state.copyWith(isLoading: true, errorMessage: null);
 
+    final formatted = _formatPhone(state.phone.trim());
+
     try {
-      final formatted = _formatPhone(state.phone.trim());
       final result = await supabase
           .from('patients')
           .insert({
         'hospital_id': hospitalId,
-        'phone':     formatted,
-        'last_name': state.lastName.trim().toUpperCase(),
-        if (state.firstName != null) 'first_name':   state.firstName!.trim(),
+        'phone':      formatted,
+        'first_name': state.firstName!.trim().toUpperCase(),
+        if (state.lastName.trim().isNotEmpty) 'last_name': state.lastName.trim().toUpperCase(),
         if (state.ipp.trim().isNotEmpty) 'ipp':      state.ipp.trim().toUpperCase(),
         if (state.sex != null) 'sex':                state.sex,
         if (state.dateOfBirth != null) 'date_of_birth':
         state.dateOfBirth!.toIso8601String().substring(0, 10),
         if (state.email != null) 'email':            state.email!.trim(),
       })
-          .select('id')
+          .select('id, last_name, first_name')
           .single();
 
-      final lastName    = state.lastName.trim().toUpperCase();
-      final firstName   = state.firstName?.trim() ?? '';
+      final lastName    = (result['last_name']  as String? ?? state.lastName).trim().toUpperCase();
+      final firstName   = (result['first_name'] as String? ?? state.firstName)?.trim() ?? '';
       final displayName = [lastName, firstName].where((s) => s.isNotEmpty).join(' ');
 
       state = state.copyWith(
@@ -248,12 +250,40 @@ class SendSurveyNotifier extends Notifier<SendSurveyFormState> {
         resolvedPatientName: displayName,
       );
     } on PostgrestException catch (e) {
-      state = state.copyWith(isLoading: false, errorMessage: 'Erreur BDD : ${e.message}');
+      // Code 23505 = violation de contrainte unique (hospital_id, phone).
+      // Un patient avec ce numéro existe déjà (race condition ou recherche
+      // par téléphone manquée/sautée) → on récupère le patient existant
+      // au lieu d'échouer. On ne modifie jamais ses infos ici (cf. règle
+      // "on garde l'ancien" — une modif passe par updatePatientInfo()).
+      if (e.code == '23505') {
+        try {
+          final existing = await supabase
+              .from('patients')
+              .select('id, last_name, first_name')
+              .eq('hospital_id', hospitalId)
+              .eq('phone', formatted)
+              .single();
+
+          final lastName    = existing['last_name']  as String? ?? '';
+          final firstName   = existing['first_name'] as String? ?? '';
+          final displayName = [lastName, firstName].where((s) => s.isNotEmpty).join(' ');
+
+          state = state.copyWith(
+            isLoading: false,
+            resolvedPatientId:   existing['id'] as String,
+            resolvedPatientName: displayName,
+            errorMessage: 'Un patient avec ce numéro existe déjà — informations existantes chargées.',
+          );
+        } catch (e2) {
+          state = state.copyWith(isLoading: false, errorMessage: 'Erreur lors de la récupération du patient existant : $e2');
+        }
+      } else {
+        state = state.copyWith(isLoading: false, errorMessage: 'Erreur BDD : ${e.message}');
+      }
     } catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: 'Erreur : $e');
     }
   }
-
   // ── Mettre à jour les infos personnelles d'un patient existant ──────────
   Future<void> updatePatientInfo() async {
     final patientId = state.resolvedPatientId;
@@ -264,8 +294,8 @@ class SendSurveyNotifier extends Notifier<SendSurveyFormState> {
 
     try {
       await supabase.from('patients').update({
-        'last_name': state.lastName.trim().toUpperCase(),
-        if (state.firstName != null) 'first_name':   state.firstName!.trim(),
+        if (state.firstName != null) 'first_name': state.firstName!.trim().toUpperCase(),
+        if (state.lastName.trim().isNotEmpty) 'last_name': state.lastName.trim().toUpperCase(),
         if (state.ipp.trim().isNotEmpty) 'ipp':      state.ipp.trim().toUpperCase(),
         if (state.sex != null) 'sex':                state.sex,
         if (state.dateOfBirth != null) 'date_of_birth':
@@ -338,9 +368,28 @@ class SendSurveyNotifier extends Notifier<SendSurveyFormState> {
     final hospitalName = authState.user?.hospitalName ?? '';
 
     try {
+      // ✅ Vérifier la session — on ne force PLUS de refresh manuel ici :
+      // ça entrait en conflit avec l'auto-refresh interne du SDK (rotation
+      // du refresh token) et provoquait des déconnexions silencieuses.
+      // On ne rafraîchit que si le token est vraiment proche de l'expiration.
+      final session = Supabase.instance.client.auth.currentSession;
+      if (session == null) {
+        state = state.copyWith(isLoading: false, errorMessage: 'Session expirée. Reconnectez-vous.');
+        return;
+      }
+      if (session.isExpired) {
+        try {
+          await Supabase.instance.client.auth.refreshSession();
+        } on AuthException catch (_) {
+          state = state.copyWith(isLoading: false, errorMessage: 'Session expirée. Reconnectez-vous.');
+          return;
+        }
+      }
+      final accessToken = Supabase.instance.client.auth.currentSession?.accessToken ?? '';
+
       final formattedPhone = _formatPhone(phone ?? '');
       final payload = {
-        'id':     visitId, // ⚠️ id par visite (et non par patient) pour autoriser plusieurs visites/sondages
+        'id':     visitId,
         'canal':  'Whatsapp',
         'survey': '1',
         'patient': {
@@ -363,7 +412,6 @@ class SendSurveyNotifier extends Notifier<SendSurveyFormState> {
         'answers': {'q1': '', 'q2': '', 'q3': '', 'q4': '', 'q5': '', 'q6': ''},
       };
 
-      final accessToken = Supabase.instance.client.auth.currentSession?.accessToken ?? '';
       final proxyResponse = await http.post(
         Uri.parse('$_supabaseUrl/functions/v1/proxy-survey'),
         headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $accessToken'},
@@ -391,8 +439,7 @@ class SendSurveyNotifier extends Notifier<SendSurveyFormState> {
       state = state.copyWith(isLoading: false, errorMessage: 'Erreur BDD : ${e.message}');
     } catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: 'Erreur inattendue : $e');
-    }
-  }
+    }  }
 
   // ── Envoyer directement (bypass la file) ─────────────────────────────────
   Future<void> submitAndSend() async {
@@ -427,7 +474,7 @@ class SendSurveyNotifier extends Notifier<SendSurveyFormState> {
         'canal':  'Whatsapp',
         'survey': '1',
         'patient': {
-          'first_name':     state.firstName ?? '',
+          'first_name':     state.firstName?.trim().toUpperCase() ?? '',
           'last_name':      state.lastName.trim().toUpperCase(),
           'sex':            state.sex ?? '',
           'birth_date':     state.dateOfBirth != null
