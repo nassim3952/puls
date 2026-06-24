@@ -40,20 +40,28 @@ class AlertCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      decoration: _cardDecoration(alert.level),
-      child: Column(
+      decoration: _cardDecoration(),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Header patient ───────────────────────────────────────────
-          _PatientHeader(alert: alert),
-          _Divider(),
-          // ── Corps visite ─────────────────────────────────────────────
-          _VisitBody(
-            alert: alert,
-            onDelete: onDelete,
-            onWhatsapp: onWhatsapp,
-            onDetail: onDetail,
-            onPlan: onPlan,
+          _LevelStripe(level: alert.level),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── Header patient ───────────────────────────────────
+                _PatientHeader(alert: alert),
+                _Divider(),
+                // ── Corps visite ─────────────────────────────────────
+                _VisitBody(
+                  alert: alert,
+                  onDelete: onDelete,
+                  onWhatsapp: onWhatsapp,
+                  onDetail: onDetail,
+                  onPlan: onPlan,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -98,100 +106,101 @@ class _PatientAlertGroupState extends State<PatientAlertGroup> {
   Widget build(BuildContext context) {
     final first = widget.alerts.first;
     final count = widget.alerts.length;
-    final (_, labelColor, _) = _levelColors(_worstLevel);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: _worstLevel == AlertLevel.urgent
-            ? Border.all(color: AppColors.urgentBorder, width: 0.5)
-            : null,
-        boxShadow: [_cardShadow],
-      ),
-      child: Column(
+      decoration: _cardDecoration(),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Header patient (tap pour expand/collapse) ────────────────
-          GestureDetector(
-            onTap: () => setState(() => _expanded = !_expanded),
-            behavior: HitTestBehavior.opaque,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-              child: Row(
-                children: [
-                  alertPatientAvatar(first.avatarInitials,44,false),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          _LevelStripe(level: _worstLevel),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── Header patient (tap pour expand/collapse) ────────
+                GestureDetector(
+                  onTap: () => setState(() => _expanded = !_expanded),
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                    child: Row(
                       children: [
-                        Text(
-                          first.patientName,
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
+                        alertPatientAvatar(first.avatarInitials,44,false),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                first.patientName,
+                                style: const TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                first.patientId,
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          first.patientId,
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 12,
+                        // Badge nombre d'alertes — neutre
+                        _CountBadge(count: count),
+                        const SizedBox(width: 8),
+                        // Consentement du premier survey disponible
+                        if (first.visit.survey != null) ...[
+                          _ConsentBadge(
+                              consented: first.visit.survey!.consentementRappel),
+                          const SizedBox(width: 8),
+                        ],
+                        // Chevron
+                        AnimatedRotation(
+                          turns: _expanded ? 0 : -0.25,
+                          duration: const Duration(milliseconds: 200),
+                          child: const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: AppColors.textMid,
+                            size: 20,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  // Badge nombre d'alertes
-                  _CountBadge(count: count, color: labelColor),
-                  const SizedBox(width: 8),
-                  // Consentement du premier survey disponible
-                  if (first.visit.survey != null) ...[
-                    _ConsentBadge(
-                        consented: first.visit.survey!.consentementRappel),
-                    const SizedBox(width: 8),
-                  ],
-                  // Chevron
-                  AnimatedRotation(
-                    turns: _expanded ? 0 : -0.25,
-                    duration: const Duration(milliseconds: 200),
-                    child: const Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: AppColors.textMid,
-                      size: 20,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+                ),
 
-          // ── Liste des visites ────────────────────────────────────────
-          AnimatedCrossFade(
-            duration: const Duration(milliseconds: 220),
-            crossFadeState:
-            _expanded ? CrossFadeState.showFirst : CrossFadeState.showSecond,
-            firstChild: Column(
-              children: widget.alerts.map((alert) {
-                return Column(
-                  children: [
-                    _Divider(),
-                    _VisitTile(
-                      alert: alert,
-                      onDelete: () => widget.onDelete(alert),
-                      onWhatsapp: () => widget.onWhatsapp(alert),
-                      onDetail: () => widget.onDetail(alert),
-                      onPlan: () => widget.onPlan(alert),
-                    ),
-                  ],
-                );
-              }).toList(),
+                // ── Liste des visites ────────────────────────────────
+                AnimatedCrossFade(
+                  duration: const Duration(milliseconds: 220),
+                  crossFadeState: _expanded
+                      ? CrossFadeState.showFirst
+                      : CrossFadeState.showSecond,
+                  firstChild: Column(
+                    children: widget.alerts.map((alert) {
+                      return Column(
+                        children: [
+                          _Divider(),
+                          _VisitTile(
+                            alert: alert,
+                            onDelete: () => widget.onDelete(alert),
+                            onWhatsapp: () => widget.onWhatsapp(alert),
+                            onDetail: () => widget.onDetail(alert),
+                            onPlan: () => widget.onPlan(alert),
+                          ),
+                        ],
+                      );
+                    }).toList(),
+                  ),
+                  secondChild: const SizedBox.shrink(),
+                ),
+              ],
             ),
-            secondChild: const SizedBox.shrink(),
           ),
         ],
       ),
@@ -347,17 +356,17 @@ class _VisitContentState extends State<_VisitContent> {
         ? <({String label, String message, String polarite})>[]
         : [
       (
-      label: 'Parcours',
+      label: 'Parcours de soins',
       message: survey.raconteParcours.message,
       polarite: survey.raconteParcours.polarite,
       ),
       (
-      label: 'Moment',
+      label: 'Moment le plus marquant',
       message: survey.momentMarquant.message,
       polarite: survey.momentMarquant.polarite,
       ),
       (
-      label: 'Suggestion',
+      label: 'Suggestion proposée',
       message: survey.suggestionsAmelioration.message,
       polarite: survey.suggestionsAmelioration.polarite,
       ),
@@ -372,31 +381,31 @@ class _VisitContentState extends State<_VisitContent> {
         children: [
           // ── Ligne 1 : [badge niveau] à gauche · étoiles + attentes à droite
 // ── Ligne 1 : indicateurs qualité + badge niveau ──────────────────
-        Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (survey != null) ...[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _QualiteRow(
-                    label: "• Qualité du parcours :",
-                    score: survey.qualitePriseEnCharge,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (survey != null) ...[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _QualiteRow(
+                        label: "• Qualité du parcours :",
+                        score: survey.qualitePriseEnCharge,
+                      ),
+                      const SizedBox(height: 6),
+                      _QualiteRow(
+                        label: '• Prise en charge des soins :',
+                        attentesSoins: survey.attentesSoins,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 6),
-                  _QualiteRow(
-                    label: '• Prise en charge des soins :',
-                    attentesSoins: survey.attentesSoins,
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(width: 8),
-          _LevelBadge(level: alert.level),
-        ],
-      ),
+                ),
+              ],
+              const SizedBox(width: 8),
+              _LevelBadge(level: alert.level),
+            ],
+          ),
 
           const SizedBox(height: 10),
 
@@ -406,9 +415,9 @@ class _VisitContentState extends State<_VisitContent> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.primaryBlueLighter.withValues(alpha: 0.5),
+                color: AppColors.primaryBG,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.primaryBlueLighter, width: 0.5),
+                border: Border.all(color: AppColors.divider, width: 0.5),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -438,7 +447,7 @@ class _VisitContentState extends State<_VisitContent> {
                                 ? Icons.expand_less_rounded
                                 : Icons.expand_more_rounded,
                             size: 14,
-                            color: textColor,
+                            color: AppColors.primaryBlue,
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -446,7 +455,7 @@ class _VisitContentState extends State<_VisitContent> {
                                 ? 'Voir moins'
                                 : 'Voir ${verbatims.length - 1} autre${verbatims.length - 1 > 1 ? 's' : ''}',
                             style: TextStyle(
-                              color: textColor,
+                              color: AppColors.primaryBlue,
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                             ),
@@ -587,34 +596,48 @@ class _LevelBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (_, textColor, borderColor) = _levelColors(level);
+    final (_, textColor, _) = _levelColors(level);
     final (label, icon) = switch (level) {
       AlertLevel.urgent => ('Urgent', Icons.warning_rounded),
       AlertLevel.warning => ('Modéré', Icons.info_outline_rounded),
       AlertLevel.info => ('Info', Icons.notifications_outlined),
     };
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: textColor.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: borderColor, width: 0.5),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: textColor),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              color: textColor,
-              fontSize: 11,
-
-            ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: textColor),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: const TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
           ),
-        ],
+        ),
+      ],
+    );
+  }
+}
+
+// ── Bande verticale de niveau (seul élément coloré de la card) ───────────────
+class _LevelStripe extends StatelessWidget {
+  final AlertLevel level;
+
+  const _LevelStripe({required this.level});
+
+  @override
+  Widget build(BuildContext context) {
+    final (_, color, _) = _levelColors(level);
+    return Container(
+      width: 4,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(18),
+          bottomLeft: Radius.circular(18),
+        ),
       ),
     );
   }
@@ -663,25 +686,23 @@ class _QualiteRow extends StatelessWidget {
   Widget build(BuildContext context) {
     // Calcul de la réponse à afficher
     final String reponse;
-    final Color chipColor;
-    final Color chipBg;
 
     if (score != null) {
       // Q0 : score /5 → libellé
-      (reponse, chipColor, chipBg) = switch (score!) {
-        5     => ('Très satisfait',      AppColors.primaryBlueDark,  AppColors.blueFaint),
-        4     => ('Satisfait',           AppColors.primaryBlueDark,  AppColors.blueFaint),
-        3     => ('Moyennement satisfait', AppColors.primaryWarning, AppColors.orangeFaint),
-        2     => ('Peu satisfait',       AppColors.primaryError,     AppColors.redFaint),
-        _     => ('Non satisfait',       AppColors.primaryError,     AppColors.redFaint),
+      reponse = switch (score!) {
+        5 => 'Très satisfait',
+        4 => 'Satisfait',
+        3 => 'Moyennement satisfait',
+        2 => 'Peu satisfait',
+        _ => 'Non satisfait',
       };
     } else if (attentesSoins != null) {
       // Q1 : attentes soins
-      (reponse, chipColor, chipBg) = switch (attentesSoins!.toLowerCase()) {
-        'oui totalement' => ('Oui totalement',                  AppColors.primaryBlueDark, AppColors.blueFaint),
-        'en partie'      => ('En partie',      AppColors.primaryWarning,  AppColors.orangeFaint),
-        'non'            => ('Non',               AppColors.primaryError,    AppColors.redFaint),
-        _                => ('En attente de résultats',    AppColors.textSecondary,   const Color(0xFFF3F4F6)),
+      reponse = switch (attentesSoins!.toLowerCase()) {
+        'oui totalement' => 'Oui totalement',
+        'en partie' => 'En partie',
+        'non' => 'Non',
+        _ => 'En attente de résultats',
       };
     } else {
       return const SizedBox.shrink();
@@ -696,21 +717,13 @@ class _QualiteRow extends StatelessWidget {
             fontSize: 12,
           ),
         ),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: chipBg,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: chipColor.withValues(alpha: 0.3), width: 0.5),
-          ),
-          child: Text(
-            reponse,
-            style: TextStyle(
-              color: chipColor,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
+        const SizedBox(width: 6),
+        Text(
+          reponse,
+          style: const TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ],
@@ -725,14 +738,12 @@ class _ConsentBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color  = consented ? AppColors.primaryBlueDark : AppColors.primaryError;
-    final bgColor = consented ? AppColors.blueFaint : AppColors.redFaint;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: bgColor,
+        color: AppColors.primaryBG,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.35), width: 0.5),
+        border: Border.all(color: AppColors.divider, width: 0.5),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -742,13 +753,13 @@ class _ConsentBadge extends StatelessWidget {
                 ? Icons.phone_enabled_outlined
                 : Icons.phone_disabled_outlined,
             size: 10,
-            color: color,
+            color: AppColors.textSecondary,
           ),
           const SizedBox(width: 3),
           Text(
             consented ? 'Rappel OK' : 'Pas de rappel',
-            style: TextStyle(
-              color: color,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
               fontSize: 10,
             ),
           ),
@@ -761,28 +772,27 @@ class _ConsentBadge extends StatelessWidget {
 // ── Badge nombre d'alertes (dans le groupe) ───────────────────────────────────
 class _CountBadge extends StatelessWidget {
   final int count;
-  final Color color;
 
-  const _CountBadge({required this.count, required this.color});
+  const _CountBadge({required this.count});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
+        color: AppColors.primaryBG,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.3), width: 0.5),
+        border: Border.all(color: AppColors.divider, width: 0.5),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.warning_amber_rounded, size: 12, color: color),
+          const Icon(Icons.warning_amber_rounded, size: 12, color: AppColors.textSecondary),
           const SizedBox(width: 4),
           Text(
             '$count alertes',
-            style: TextStyle(
-              color: AppColors.primaryError,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
               fontSize: 11,
             ),
           ),
@@ -808,30 +818,36 @@ class _VerbatimRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          width: 3,
+          height: 14,
+          margin: const EdgeInsets.only(top: 1, right: 8),
           decoration: BoxDecoration(
-            color: _isPositive ? AppColors.blueFaint : AppColors.redFaint,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: color.withValues(alpha: 0.35), width: 0.5),
-          ),
-          child: Text(
-            v.label,
-            style: TextStyle(
-              color: color,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-            ),
+            color: color,
+            borderRadius: BorderRadius.circular(2),
           ),
         ),
-        const SizedBox(width: 8),
         Expanded(
-          child: Text(
-            v.message,
-            style: const TextStyle(
-              color: AppColors.textMid,
-              fontSize: 12,
-              height: 1.4,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                v.label,
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                v.message,
+                style: const TextStyle(
+                  color: AppColors.textMid,
+                  fontSize: 12,
+                  height: 1.4,
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -878,14 +894,12 @@ class _Divider extends StatelessWidget {
   };
 }
 
-/// Décoration de la carte principale
-BoxDecoration _cardDecoration(AlertLevel level) {
+/// Décoration de la carte principale (neutre — le niveau est porté par la bande latérale)
+BoxDecoration _cardDecoration() {
   return BoxDecoration(
     color: AppColors.surface,
     borderRadius: BorderRadius.circular(18),
-    border: level == AlertLevel.urgent
-        ? Border.all(color: AppColors.urgentBorder, width: 0.5)
-        : null,
+    border: Border.all(color: AppColors.border, width: 1),
     boxShadow: [_cardShadow],
   );
 }

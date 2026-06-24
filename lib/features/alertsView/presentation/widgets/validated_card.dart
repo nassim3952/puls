@@ -5,6 +5,7 @@ import 'package:puls/core/shared_widget/alert_patient_avatar.dart';
 import 'package:puls/features/alertsView/presentation/widgets/rapport_view.dart';
 
 import 'alert_view.dart';
+import 'plan_button.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  POINT D'ENTRÉE PUBLIC
@@ -20,20 +21,29 @@ import 'alert_view.dart';
 // ─── Carte complète — patient + 1 visite validée ─────────────────────────────
 class ValidatedCard extends StatelessWidget {
   final AlertView alert;
+  final VoidCallback onDetail;
 
-  const ValidatedCard({required this.alert, super.key});
+  const ValidatedCard({required this.alert, required this.onDetail, super.key});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: _cardDecoration(),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _ValidatedPatientHeader(alert: alert),
-          _ValidatedDivider(),
-          _ValidatedVisitBody(alert: alert),
+          _ValidatedStripe(),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _ValidatedPatientHeader(alert: alert),
+                _ValidatedDivider(),
+                _ValidatedVisitBody(alert: alert, onDetail: onDetail),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -43,8 +53,9 @@ class ValidatedCard extends StatelessWidget {
 // ─── Groupe — header patient + N tiles de visites validées ───────────────────
 class PatientValidatedGroup extends StatefulWidget {
   final List<AlertView> alerts;
+  final void Function(AlertView) onDetail;
 
-  const PatientValidatedGroup({super.key, required this.alerts});
+  const PatientValidatedGroup({super.key, required this.alerts, required this.onDetail});
 
   @override
   State<PatientValidatedGroup> createState() => _PatientValidatedGroupState();
@@ -61,74 +72,86 @@ class _PatientValidatedGroupState extends State<PatientValidatedGroup> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: _cardDecoration(),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Header patient (tap pour expand/collapse) ────────────────
-          GestureDetector(
-            onTap: () => setState(() => _expanded = !_expanded),
-            behavior: HitTestBehavior.opaque,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-              child: Row(
-                children: [
-                  alertPatientAvatar(first.avatarInitials, 44, false),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          _ValidatedStripe(),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── Header patient (tap pour expand/collapse) ────────
+                GestureDetector(
+                  onTap: () => setState(() => _expanded = !_expanded),
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                    child: Row(
                       children: [
-                        Text(
-                          first.patientName,
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
+                        alertPatientAvatar(first.avatarInitials, 44, false),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                first.patientName,
+                                style: const TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${first.patientId} · ${first.condition}',
+                                style: const TextStyle(
+                                    color: AppColors.textSecondary, fontSize: 12),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${first.patientId} · ${first.condition}',
-                          style: const TextStyle(
-                              color: AppColors.textSecondary, fontSize: 12),
+                        // Badge nombre de visites
+                        _ValidatedCountBadge(count: count),
+                        const SizedBox(width: 8),
+                        // Chevron
+                        AnimatedRotation(
+                          turns: _expanded ? 0 : -0.25,
+                          duration: const Duration(milliseconds: 200),
+                          child: const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: AppColors.textMid,
+                            size: 20,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  // Badge nombre de visites
-                  _ValidatedCountBadge(count: count),
-                  const SizedBox(width: 8),
-                  // Chevron
-                  AnimatedRotation(
-                    turns: _expanded ? 0 : -0.25,
-                    duration: const Duration(milliseconds: 200),
-                    child: const Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: AppColors.textMid,
-                      size: 20,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+                ),
 
-          // ── Liste des visites ────────────────────────────────────────
-          AnimatedCrossFade(
-            duration: const Duration(milliseconds: 220),
-            crossFadeState:
-            _expanded ? CrossFadeState.showFirst : CrossFadeState.showSecond,
-            firstChild: Column(
-              children: widget.alerts.map((alert) {
-                return Column(
-                  children: [
-                    _ValidatedDivider(),
-                    _ValidatedVisitBody(alert: alert),
-                  ],
-                );
-              }).toList(),
+                // ── Liste des visites ────────────────────────────────
+                AnimatedCrossFade(
+                  duration: const Duration(milliseconds: 220),
+                  crossFadeState: _expanded
+                      ? CrossFadeState.showFirst
+                      : CrossFadeState.showSecond,
+                  firstChild: Column(
+                    children: widget.alerts.map((alert) {
+                      return Column(
+                        children: [
+                          _ValidatedDivider(),
+                          _ValidatedVisitBody(
+                            alert: alert,
+                            onDetail: () => widget.onDetail(alert),
+                          ),
+                        ],
+                      );
+                    }).toList(),
+                  ),
+                  secondChild: const SizedBox.shrink(),
+                ),
+              ],
             ),
-            secondChild: const SizedBox.shrink(),
           ),
         ],
       ),
@@ -185,8 +208,9 @@ class _ValidatedPatientHeader extends StatelessWidget {
 // ── Corps d'une visite validée ────────────────────────────────────────────────
 class _ValidatedVisitBody extends StatelessWidget {
   final AlertView alert;
+  final VoidCallback onDetail;
 
-  const _ValidatedVisitBody({required this.alert});
+  const _ValidatedVisitBody({required this.alert, required this.onDetail});
 
   @override
   Widget build(BuildContext context) {
@@ -204,21 +228,20 @@ class _ValidatedVisitBody extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: AppColors.primaryBlueLighter,
+              color: AppColors.primaryBG,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                  color: AppColors.primaryBlue.withValues(alpha: 0.3), width: 1),
+              border: Border.all(color: AppColors.divider, width: 1),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Icon(Icons.assignment_turned_in_outlined,
-                    size: 14, color: AppColors.primaryBlueDark),
+                    size: 14, color: AppColors.textSecondary),
                 const SizedBox(width: 6),
                 Text(
                   visit.actionPlanLabel ?? 'Plan appliqué',
                   style: const TextStyle(
-                      color: AppColors.primaryBlueDark,
+                      color: AppColors.textPrimary,
                       fontSize: 12,
                       fontWeight: FontWeight.w600),
                 ),
@@ -266,14 +289,22 @@ class _ValidatedVisitBody extends StatelessWidget {
           Row(
             children: [
               const Icon(Icons.check_circle_outline_rounded,
-                  size: 13, color: AppColors.primaryBlue),
+                  size: 13, color: AppColors.textSecondary),
               const SizedBox(width: 4),
               Text(
                 'Résolu le $resolvedDate',
                 style: const TextStyle(
-                    color: AppColors.primaryBlue,
+                    color: AppColors.textSecondary,
                     fontSize: 12,
                     fontWeight: FontWeight.w500),
+              ),
+              const Spacer(),
+              Plan_button(
+                icon: Icons.person_search_outlined,
+                color: AppColors.textSecondary,
+                bg: AppColors.primaryBG,
+                border: AppColors.divider,
+                onTap: onDetail,
               ),
             ],
           ),
@@ -296,20 +327,19 @@ class _ValidatedBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
-        color: AppColors.primaryBlueLighter,
+        color: AppColors.primaryBG,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-            color: AppColors.primaryBlue.withValues(alpha: 0.4), width: 1),
+        border: Border.all(color: AppColors.divider, width: 1),
       ),
       child: const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.check_circle_outline_rounded,
-              size: 12, color: AppColors.primaryBlueDark),
+              size: 12, color: AppColors.textSecondary),
           SizedBox(width: 4),
           Text('Validé',
               style: TextStyle(
-                  color: AppColors.primaryBlueDark,
+                  color: AppColors.textSecondary,
                   fontSize: 11,
                   fontWeight: FontWeight.w700)),
         ],
@@ -329,21 +359,20 @@ class _ValidatedCountBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.primaryBlue.withValues(alpha: 0.08),
+        color: AppColors.primaryBG,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-            color: AppColors.primaryBlue.withValues(alpha: 0.3), width: 1),
+        border: Border.all(color: AppColors.divider, width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(Icons.check_circle_outline_rounded,
-              size: 12, color: AppColors.primaryBlueDark),
+              size: 12, color: AppColors.textSecondary),
           const SizedBox(width: 4),
           Text(
             '$count visites',
             style: const TextStyle(
-              color: AppColors.primaryBlueDark,
+              color: AppColors.textSecondary,
               fontSize: 11,
               fontWeight: FontWeight.w700,
             ),
@@ -368,6 +397,25 @@ class _ValidatedDivider extends StatelessWidget {
   }
 }
 
+// ── Bande latérale (gris discret — l'alerte est résolue, plus d'urgence) ─────
+class _ValidatedStripe extends StatelessWidget {
+  const _ValidatedStripe();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 4,
+      decoration: BoxDecoration(
+        color: AppColors.divider,
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(18),
+          bottomLeft: Radius.circular(18),
+        ),
+      ),
+    );
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 //  HELPERS
 // ─────────────────────────────────────────────────────────────────────────────
@@ -376,10 +424,6 @@ BoxDecoration _cardDecoration() {
   return BoxDecoration(
     color: AppColors.surface,
     borderRadius: BorderRadius.circular(18),
-    border: Border.all(
-      color: AppColors.primaryBlue.withValues(alpha: 0.3),
-      width: 1.5,
-    ),
     boxShadow: const [
       BoxShadow(
         color: Color(0x08000000),

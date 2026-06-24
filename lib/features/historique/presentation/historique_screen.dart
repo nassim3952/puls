@@ -1365,9 +1365,9 @@ class _VerbatimsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final verbatims = [
-      ('Parcours (Q2)', survey.raconteParcours),
-      ('Moment marquant (Q3)', survey.momentMarquant),
-      ('Suggestions (Q4)', survey.suggestionsAmelioration),
+      ('Parcours', survey.raconteParcours),
+      ('Moment marquant', survey.momentMarquant),
+      ('Suggestions', survey.suggestionsAmelioration),
     ];
 
     return _SectionCard(

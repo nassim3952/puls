@@ -256,8 +256,16 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen>
       itemCount: grouped.length,
       itemBuilder: (ctx, i) {
         final patientAlerts = grouped.values.elementAt(i);
-        if (patientAlerts.length == 1) return PlanActionCard(alert: patientAlerts.first);
-        return PatientPlanActionGroup(alerts: patientAlerts);
+        if (patientAlerts.length == 1) {
+          return PlanActionCard(
+            alert: patientAlerts.first,
+            onDetail: () => _showDetailSheet(context, patientAlerts.first),
+          );
+        }
+        return PatientPlanActionGroup(
+          alerts: patientAlerts,
+          onDetail: (alert) => _showDetailSheet(context, alert),
+        );
       },
     );
   }
@@ -274,8 +282,16 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen>
       itemCount: grouped.length,
       itemBuilder: (ctx, i) {
         final patientAlerts = grouped.values.elementAt(i);
-        if (patientAlerts.length == 1) return ValidatedCard(alert: patientAlerts.first);
-        return PatientValidatedGroup(alerts: patientAlerts);
+        if (patientAlerts.length == 1) {
+          return ValidatedCard(
+            alert: patientAlerts.first,
+            onDetail: () => _showDetailSheet(context, patientAlerts.first),
+          );
+        }
+        return PatientValidatedGroup(
+          alerts: patientAlerts,
+          onDetail: (alert) => _showDetailSheet(context, alert),
+        );
       },
     );
   }
@@ -331,4 +347,4 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen>
       child: PlanSheet(alert: alert), // ← pas de SheetBase ici
     );
   }
-  }
+}

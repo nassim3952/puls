@@ -21,8 +21,9 @@ import 'alert_view.dart';
 // ─── Carte complète — patient + 1 visite ─────────────────────────────────────
 class PlanActionCard extends ConsumerWidget {
   final AlertView alert;
+  final VoidCallback onDetail;
 
-  const PlanActionCard({required this.alert, super.key});
+  const PlanActionCard({required this.alert, required this.onDetail, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -30,13 +31,21 @@ class PlanActionCard extends ConsumerWidget {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      decoration: _cardDecoration(isRejected),
-      child: Column(
+      decoration: _cardDecoration(),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _PlanPatientHeader(alert: alert),
-          _PlanDivider(),
-          _PlanVisitBody(alert: alert, ref: ref),
+          _PlanStripe(rejected: isRejected),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _PlanPatientHeader(alert: alert),
+                _PlanDivider(),
+                _PlanVisitBody(alert: alert, ref: ref, onDetail: onDetail),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -46,8 +55,9 @@ class PlanActionCard extends ConsumerWidget {
 // ─── Groupe — header patient + N tiles de visites ─────────────────────────────
 class PatientPlanActionGroup extends ConsumerStatefulWidget {
   final List<AlertView> alerts;
+  final void Function(AlertView) onDetail;
 
-  const PatientPlanActionGroup({super.key, required this.alerts});
+  const PatientPlanActionGroup({super.key, required this.alerts, required this.onDetail});
 
   @override
   ConsumerState<PatientPlanActionGroup> createState() =>
@@ -65,73 +75,88 @@ class _PatientPlanActionGroupState
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      decoration: _cardDecoration(false),
-      child: Column(
+      decoration: _cardDecoration(),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Header patient collapsible ───────────────────────────────
-          GestureDetector(
-            onTap: () => setState(() => _expanded = !_expanded),
-            behavior: HitTestBehavior.opaque,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-              child: Row(
-                children: [
-                  alertPatientAvatar(first.avatarInitials, 44, false),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          _PlanStripe(rejected: false),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── Header patient collapsible ───────────────────────
+                GestureDetector(
+                  onTap: () => setState(() => _expanded = !_expanded),
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                    child: Row(
                       children: [
-                        Text(
-                          first.patientName,
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
+                        alertPatientAvatar(first.avatarInitials, 44, false),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                first.patientName,
+                                style: const TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${first.patientId} · ${first.condition}',
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${first.patientId} · ${first.condition}',
-                          style: const TextStyle(
-                              color: AppColors.textSecondary, fontSize: 12),
+                        _PlanCountBadge(count: count),
+                        const SizedBox(width: 8),
+                        AnimatedRotation(
+                          turns: _expanded ? 0 : -0.25,
+                          duration: const Duration(milliseconds: 200),
+                          child: const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: AppColors.textMid,
+                            size: 20,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  _PlanCountBadge(count: count),
-                  const SizedBox(width: 8),
-                  AnimatedRotation(
-                    turns: _expanded ? 0 : -0.25,
-                    duration: const Duration(milliseconds: 200),
-                    child: const Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: AppColors.textMid,
-                      size: 20,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+                ),
 
-          // ── Tiles visites ────────────────────────────────────────────
-          AnimatedCrossFade(
-            duration: const Duration(milliseconds: 220),
-            crossFadeState:
-            _expanded ? CrossFadeState.showFirst : CrossFadeState.showSecond,
-            firstChild: Column(
-              children: widget.alerts.map((alert) {
-                return Column(
-                  children: [
-                    _PlanDivider(),
-                    _PlanVisitBody(alert: alert, ref: ref),
-                  ],
-                );
-              }).toList(),
+                // ── Tiles visites ────────────────────────────────────
+                AnimatedCrossFade(
+                  duration: const Duration(milliseconds: 220),
+                  crossFadeState: _expanded
+                      ? CrossFadeState.showFirst
+                      : CrossFadeState.showSecond,
+                  firstChild: Column(
+                    children: widget.alerts.map((alert) {
+                      return Column(
+                        children: [
+                          _PlanDivider(),
+                          _PlanVisitBody(
+                            alert: alert,
+                            ref: ref,
+                            onDetail: () => widget.onDetail(alert),
+                          ),
+                        ],
+                      );
+                    }).toList(),
+                  ),
+                  secondChild: const SizedBox.shrink(),
+                ),
+              ],
             ),
-            secondChild: const SizedBox.shrink(),
           ),
         ],
       ),
@@ -175,7 +200,9 @@ class _PlanPatientHeader extends StatelessWidget {
                 Text(
                   '${alert.patientId} · ${alert.condition}',
                   style: const TextStyle(
-                      color: AppColors.textSecondary, fontSize: 12),
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ),
@@ -191,8 +218,9 @@ class _PlanPatientHeader extends StatelessWidget {
 class _PlanVisitBody extends StatelessWidget {
   final AlertView alert;
   final WidgetRef ref;
+  final VoidCallback onDetail;
 
-  const _PlanVisitBody({required this.alert, required this.ref});
+  const _PlanVisitBody({required this.alert, required this.ref, required this.onDetail});
 
   @override
   Widget build(BuildContext context) {
@@ -207,23 +235,26 @@ class _PlanVisitBody extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: AppColors.primaryBlueLighter,
+              color: AppColors.primaryBG,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                  color: AppColors.primaryBlue.withValues(alpha: 0.3), width: 1),
+              border: Border.all(color: AppColors.divider, width: 1),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.assignment_outlined,
-                    size: 14, color: AppColors.primaryBlueDark),
+                const Icon(
+                  Icons.assignment_outlined,
+                  size: 14,
+                  color: AppColors.textSecondary,
+                ),
                 const SizedBox(width: 6),
                 Text(
                   visit.actionPlanLabel ?? '',
                   style: const TextStyle(
-                      color: AppColors.primaryBlueDark,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600),
+                    color: AppColors.textPrimary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
@@ -237,9 +268,12 @@ class _PlanVisitBody extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.primaryBG.withValues(alpha: 0.5),
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.primaryBG, width: 1),
+                border: Border.all(
+                  color: AppColors.divider,
+                  width: 1,
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -247,17 +281,19 @@ class _PlanVisitBody extends StatelessWidget {
                   const Text(
                     'Rapport',
                     style: TextStyle(
-                        color: AppColors.textMid,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600),
+                      color: AppColors.textMid,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     visit.actionPlanReport!,
                     style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 13,
-                        height: 1.4),
+                      color: AppColors.textPrimary,
+                      fontSize: 13,
+                      height: 1.4,
+                    ),
                   ),
                 ],
               ),
@@ -268,22 +304,36 @@ class _PlanVisitBody extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              const Icon(Icons.schedule_outlined,
-                  size: 13, color: AppColors.textSecondary),
+              const Icon(
+                Icons.schedule_outlined,
+                size: 13,
+                color: AppColors.textSecondary,
+              ),
               const SizedBox(width: 4),
-              Text(alert.time,
-                  style: const TextStyle(
-                      color: AppColors.textSecondary, fontSize: 12)),
+              Text(
+                alert.time,
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12,
+                ),
+              ),
               const Spacer(),
+              Plan_button(
+                icon: Icons.person_search_outlined,
+                color: AppColors.textSecondary,
+                bg: AppColors.primaryBG,
+                border: AppColors.divider,
+                onTap: onDetail,
+              ),
+              const SizedBox(width: 8),
               Plan_button(
                 label: 'Rejeter',
                 icon: Icons.close_rounded,
                 color: AppColors.primaryError,
                 bg: AppColors.primaryBG.withValues(alpha: 0.6),
                 border: AppColors.primaryError,
-                onTap: () => ref
-                    .read(alertsNotifierProvider.notifier)
-                    .rejectPlan(visit),
+                onTap: () =>
+                    ref.read(alertsNotifierProvider.notifier).rejectPlan(visit),
               ),
               const SizedBox(width: 8),
               Plan_button(
@@ -316,20 +366,23 @@ class _RejectedBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.primaryBG,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.primaryWarning, width: 1),
+        border: Border.all(color: AppColors.divider, width: 1),
       ),
       child: const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.close_rounded, size: 12, color: AppColors.primaryError),
+          Icon(Icons.close_rounded, size: 12, color: AppColors.textSecondary),
           SizedBox(width: 4),
-          Text('Non validé',
-              style: TextStyle(
-                  color: AppColors.primaryError,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700)),
+          Text(
+            'Non validé',
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ],
       ),
     );
@@ -346,21 +399,23 @@ class _PlanCountBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.primaryBlue.withValues(alpha: 0.08),
+        color: AppColors.primaryBG,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-            color: AppColors.primaryBlue.withValues(alpha: 0.3), width: 1),
+        border: Border.all(color: AppColors.divider, width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.assignment_outlined,
-              size: 12, color: AppColors.primaryBlueDark),
+          const Icon(
+            Icons.assignment_outlined,
+            size: 12,
+            color: AppColors.textSecondary,
+          ),
           const SizedBox(width: 4),
           Text(
             '$count plans',
             style: const TextStyle(
-              color: AppColors.primaryBlueDark,
+              color: AppColors.textSecondary,
               fontSize: 11,
               fontWeight: FontWeight.w700,
             ),
@@ -384,23 +439,37 @@ class _PlanDivider extends StatelessWidget {
   }
 }
 
+// ── Bande latérale (gris discret, orange seulement si rejeté) ────────────────
+class _PlanStripe extends StatelessWidget {
+  final bool rejected;
+
+  const _PlanStripe({required this.rejected});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 4,
+      decoration: BoxDecoration(
+        color: rejected ? AppColors.primaryWarning : AppColors.divider,
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(18),
+          bottomLeft: Radius.circular(18),
+        ),
+      ),
+    );
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 //  HELPERS
 // ─────────────────────────────────────────────────────────────────────────────
 
-BoxDecoration _cardDecoration(bool isRejected) {
+BoxDecoration _cardDecoration() {
   return BoxDecoration(
     color: AppColors.surface,
     borderRadius: BorderRadius.circular(18),
-    border: isRejected
-        ? Border.all(color: AppColors.primaryWarning, width: 1.5)
-        : null,
     boxShadow: const [
-      BoxShadow(
-        color: Color(0x0A000000),
-        blurRadius: 16,
-        offset: Offset(0, 4),
-      ),
+      BoxShadow(color: Color(0x0A000000), blurRadius: 16, offset: Offset(0, 4)),
     ],
   );
 }
