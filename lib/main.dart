@@ -2,12 +2,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:responsive_framework/responsive_framework.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 // ignore: avoid_web_libraries_in_flutter
 import 'dart:html' as html;
 
 import 'core/provider/realtime_provider.dart';
 import 'core/routes/app_router.dart';
+import 'core/utils/breakpoints.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -71,6 +73,13 @@ class MyApp extends ConsumerWidget {
       routerConfig: router,
       debugShowCheckedModeBanner: false,
       title: 'Satisfactive',
-    );
-  }
+        builder: (context, child) => ResponsiveBreakpoints.builder(
+          child: child!,
+          breakpoints: [
+            const Breakpoint(start: 0, end: AppBreakpoints.mobile, name: MOBILE),
+            const Breakpoint(start: AppBreakpoints.mobile + 1, end: AppBreakpoints.tablet, name: TABLET),
+            const Breakpoint(start: AppBreakpoints.tablet + 1, end: AppBreakpoints.desktop, name: DESKTOP),
+          ],
+        ),
+    );  }
 }

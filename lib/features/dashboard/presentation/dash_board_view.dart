@@ -10,6 +10,7 @@ import 'package:puls/features/dashboard/presentation/widgets/build_tile.dart';
 import 'package:puls/features/dashboard/presentation/widgets/dashboard_kpi_strip.dart';
 import '../../../core/shared_widget/build_header.dart';
 import '../../../core/shared_widget/default_view.dart';
+import '../../../core/utils/breakpoints.dart';
 import 'configuration/dashboard_items.dart';
 
 class DashboardView extends ConsumerWidget {
@@ -44,7 +45,7 @@ class DashboardView extends ConsumerWidget {
         if (patients.isEmpty) {
           return Column(
             children: [
-              const DashboardHeader(showResultChip: false,),
+              const DashboardHeader(showResultChip: false),
               const SizedBox(height: 12),
               Expanded(
                 child: EmptyState(
@@ -57,21 +58,36 @@ class DashboardView extends ConsumerWidget {
           );
         }
 
+        // ── Cas mobile : liste verticale, pas de grid ──
+        if (context.isMobile) {
+          return DefaultView(
+            customWidget: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const DashboardKpiStrip(),
+                const SizedBox(height: 16),
+                ...dashboardItems.map(
+                      (item) => Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: buildTile(item, 1, item.headerWidget),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        // ── Cas tablet/desktop : grid staggered actuelle ──
         return DefaultView(
           customWidget: LayoutBuilder(
             builder: (context, constraints) {
-              int crossAxisCount = constraints.maxWidth > 900
-                  ? 24
-                  : (constraints.maxWidth > 600 ? 12 : 8);
+              int crossAxisCount = constraints.maxWidth > 900 ? 24 : 12;
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // ── Bande KPI ──────────────────────────────────────────
                   const DashboardKpiStrip(),
                   const SizedBox(height: 24),
-
-                  // ── Grille des cards ───────────────────────────────────
                   StaggeredGrid.count(
                     crossAxisCount: crossAxisCount,
                     crossAxisSpacing: 24,

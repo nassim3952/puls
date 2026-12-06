@@ -7,6 +7,7 @@ import 'package:puls/core/shared_widget/custom_sparkline.dart';
 
 import '../../../../core/provider/dashboard_kpi_provider.dart';
 import '../../../../core/provider/filter_controller.dart';
+import '../../../../core/utils/breakpoints.dart';
 
 class DashboardKpiStrip extends ConsumerWidget {
   const DashboardKpiStrip({super.key});
@@ -34,67 +35,71 @@ class _StripContent extends StatelessWidget {
 
   String _pct(double v) => '${(v * 100).toStringAsFixed(1)} %';
 
+  List<Widget> _buildCards() => [
+    _KpiCard(
+      label: 'Patients',
+      value: '${kpi.totalPatients}',
+      color: AppColors.primaryBlue,
+      spark: kpi.patientsSpark,
+      variation: showVariation ? kpi.variationPatients : null,
+    ),
+    _KpiCard(
+      label: 'Visites',
+      value: '${kpi.totalVisits}',
+      color: AppColors.primaryBlue,
+      spark: kpi.visitsSpark,
+      variation: showVariation ? kpi.variationVisits : null,
+    ),
+    _KpiCard(
+      label: 'Réponses',
+      value: '${kpi.totalResponses}',
+      color: AppColors.primaryBlue,
+      spark: kpi.responsesSpark,
+      variation: showVariation ? kpi.variationResponses : null,
+    ),
+    _KpiCard(
+      label: 'Alertes',
+      value: '${kpi.totalAlerts}',
+      color: AppColors.primaryError,
+      spark: kpi.alertsSpark,
+      variation: showVariation ? kpi.variationAlerts : null,
+      invertVariation: true,
+    ),
+    _KpiCard(
+      label: 'Alertes traitées',
+      value: '${kpi.totalAlertsResolved}',
+      color: AppColors.primaryBlue,
+      spark: kpi.alertsResolvedSpark,
+      variation: showVariation ? kpi.variationAlertsResolved : null,
+    ),
+    _KpiCard(
+      label: 'Taux de réponse',
+      value: _pct(kpi.responseRate),
+      color: AppColors.primaryBlue,
+      spark: kpi.responseRateSpark,
+      variation: showVariation ? kpi.variationResponseRate : null,
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final row1 = <Widget>[
-      _KpiCard(
-        label: 'Patients',
-        value: '${kpi.totalPatients}',
-        color: AppColors.primaryBlue,
-        spark: kpi.patientsSpark,
-        variation: showVariation ? kpi.variationPatients : null,
-      ),
-      _KpiCard(
-        label: 'Visites',
-        value: '${kpi.totalVisits}',
-        color: AppColors.primaryBlue,
-        spark: kpi.visitsSpark,
-        variation: showVariation ? kpi.variationVisits : null,
-      ),
-      _KpiCard(
-        label: 'Réponses',
-        value: '${kpi.totalResponses}',
-        color: AppColors.primaryBlue,
-        spark: kpi.responsesSpark,
-        variation: showVariation ? kpi.variationResponses : null,
-      ),
-    ];
+    if (context.isMobile) {
+      return _KpiCarousel(cards: _buildCards());
+    }
 
-    final row2 = <Widget>[
-      _KpiCard(
-        label: 'Alertes',
-        value: '${kpi.totalAlerts}',
-        color: AppColors.primaryError,
-        spark: kpi.alertsSpark,
-        variation: showVariation ? kpi.variationAlerts : null,
-        invertVariation: true, // hausse d'alertes = mauvais signe
-      ),
-      _KpiCard(
-        label: 'Alertes traitées',
-        value: '${kpi.totalAlertsResolved}',
-        color: AppColors.primaryBlue,
-        spark: kpi.alertsResolvedSpark,
-        variation: showVariation ? kpi.variationAlertsResolved : null,
-      ),
-      _KpiCard(
-        label: 'Taux de réponse',
-        value: _pct(kpi.responseRate),
-        color: AppColors.primaryBlue,
-        spark: kpi.responseRateSpark,
-        variation: showVariation ? kpi.variationResponseRate : null,
-      ),
-    ];
+    // ── Desktop / tablet : layout actuel inchangé ──
+    final cards = _buildCards();
+    final row1 = cards.sublist(0, 3);
+    final row2 = cards.sublist(3, 6);
 
-    Widget buildRow(List<Widget> cards) => Row(
-      children: cards
-          .map(
-            (w) => Expanded(
-          child: Padding(
-            padding: EdgeInsetsGeometry.symmetric(horizontal: 4),
-            child: w,
-          ),
+    Widget buildRow(List<Widget> cardsRow) => Row(
+      children: cardsRow
+          .map((w) => Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: w,
         ),
-      )
+      ))
           .toList(),
     );
 
@@ -108,6 +113,64 @@ class _StripContent extends StatelessWidget {
   }
 }
 
+// ─── Carousel mobile ──────────────────────────────────────────────────────
+
+class _KpiCarousel extends StatefulWidget {
+  final List<Widget> cards;
+  const _KpiCarousel({required this.cards});
+
+  @override
+  State<_KpiCarousel> createState() => _KpiCarouselState();
+}
+
+class _KpiCarouselState extends State<_KpiCarousel> {
+  final PageController _controller = PageController(viewportFraction: 0.85);
+  int _currentPage = 0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        SizedBox(
+          height: 88,
+          child: PageView.builder(
+            controller: _controller,
+            itemCount: widget.cards.length,
+            onPageChanged: (i) => setState(() => _currentPage = i),
+            itemBuilder: (context, index) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: widget.cards[index],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(
+            widget.cards.length,
+                (i) => Container(
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: _currentPage == i ? 8 : 6,
+              height: _currentPage == i ? 8 : 6,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _currentPage == i
+                    ? AppColors.primaryBlue
+                    : AppColors.primaryBlue.withOpacity(0.25),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
 // ─── Card KPI ─────────────────────────────────────────────────────────────────
 
 class _KpiCard extends StatelessWidget {
